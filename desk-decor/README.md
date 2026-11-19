@@ -68,7 +68,7 @@ E2E (Playwright 필요):
 
 ```bash
 npm run build && npx vite preview --port 4173 &
-node scripts/e2e-smoke.mjs ./e2e-out   # 데스크톱·휴대폰 화면 18개 항목 + 스크린샷
+node scripts/e2e-smoke.mjs ./e2e-out   # 데스크톱·휴대폰 화면 18개 + 회귀 5개 항목 + 스크린샷
 ```
 
 샘플 사진은 치수를 아는 **가상의 방을 렌더링**한 것이라 정답과 비교할 수 있습니다. (옷장~책장 사이 실제 1,600mm → 측정 1,588mm, 오차 0.75%)

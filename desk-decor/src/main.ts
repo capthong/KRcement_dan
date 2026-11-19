@@ -93,8 +93,11 @@ async function loadPhoto(src: string, focal35: number | undefined, isSample: boo
     calError: '',
     measurements: [],
     pendingA: null,
+    // 이전 사진에서 잰 폭·깊이는 새 사진과 무관하므로 지운다
+    space: { widthMm: undefined, depthMm: undefined },
     items: [],
     selected: null,
+    tidy: false,
     forceSwap: undefined,
     step: 2,
     zoom: 1,
@@ -461,6 +464,9 @@ type Drag =
   | { kind: 'meas'; id: string; end: 'a' | 'b' }
   | { kind: 'item'; uid: string; offX: number; offY: number; riders: { it: PlacedItem; dx: number; dy: number }[] };
 let drag: Drag | null = null;
+/** 기준면 밖이라 무시한 탭·끌기의 안내문. 손을 뗀 뒤에도 보이게 유지한다. */
+let rejectedHint: string | null = null;
+const OFF_PLANE_HINT = '그 지점은 기준면(바닥/책상) 위가 아닙니다. 기준면 위의 점만 잴 수 있어요.';
 let downAt: { x: number; y: number; t: number } | null = null;
 
 function toImage(e: PointerEvent): Pt {
@@ -562,9 +568,18 @@ overlay.addEventListener('pointermove', (e) => {
   } else if (drag.kind === 'meas') {
     const d = drag;
     const m = state.measurements.find((x) => x.id === d.id);
-    if (m) m[d.end] = p;
     showLoupe(p, e.clientX);
-    if (m && state.cal) m.mm = planeDistanceMm(state.cal.Hinv, m.a, m.b);
+    if (m && state.cal) {
+      // 탭과 같은 규칙: 기준면 밖(지평선 너머)으로는 옮기지 않고 마지막 유효 위치에 둔다
+      if (isBeyondHorizon(state.cal.Hinv, p, state.cal.H)) {
+        rejectedHint = OFF_PLANE_HINT;
+        setHint(OFF_PLANE_HINT);
+      } else {
+        rejectedHint = null;
+        m[d.end] = p;
+        m.mm = planeDistanceMm(state.cal.Hinv, m.a, m.b);
+      }
+    }
     renderOverlay();
   } else if (drag.kind === 'item') {
     const it = state.items.find((i) => i.uid === (drag as { uid: string }).uid);
@@ -600,7 +615,7 @@ function endPointer(e: PointerEvent) {
     renderPanel();
   } else if (state.step === 3 && state.cal && p && wasTap) {
     if (isBeyondHorizon(state.cal.Hinv, p, state.cal.H)) {
-      setHint('그 지점은 기준면(바닥/책상) 위가 아닙니다. 기준면 위의 점만 잴 수 있어요.');
+      rejectedHint = OFF_PLANE_HINT;
     } else if (!state.pendingA) {
       state.pendingA = p;
       setHint('두 번째 점을 탭하세요.');
@@ -616,10 +631,14 @@ function endPointer(e: PointerEvent) {
   downAt = null;
   renderOverlay();
   updateHint();
+  // 기준면 밖이라 무시한 경우에는 이유를 남겨 둔다(다음 조작 때 기본 안내로 돌아감)
+  if (rejectedHint) setHint(rejectedHint);
+  rejectedHint = null;
 }
 overlay.addEventListener('pointerup', endPointer);
 overlay.addEventListener('pointercancel', () => {
   drag = null;
+  rejectedHint = null;
   loupe.hidden = true;
 });
 

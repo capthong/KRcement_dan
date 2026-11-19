@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path';
 const dist = resolve('dist-artifact');
 const out = process.argv[2] ?? join(dist, 'desk-planner.html');
 let html = readFileSync(join(dist, 'planner.html'), 'utf8');
+// 한 장짜리 HTML 에는 사진 측정 화면이 없으므로 화면 간 링크를 뺀다
+html = html.replace(/\s*<a class="nav-link"[^>]*>[^<]*<\/a>/g, '');
 
 const css = [...html.matchAll(/<link rel="stylesheet"[^>]*href="\.\/(assets\/[^"]+\.css)"[^>]*>/g)];
 const js = [...html.matchAll(/<script type="module"[^>]*src="\.\/(assets\/[^"]+\.js)"[^>]*><\/script>/g)];
